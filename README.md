@@ -2,78 +2,99 @@
 
 Backend service for a global live-learning platform where teachers create class offerings and parents book them across timezones.
 
+---
+
 ## Tech Stack
 
-| Layer | Choice |
-|-------|--------|
-| Language | Java 17 |
-| Framework | Spring Boot 3.2 |
-| Database | PostgreSQL |
-| Auth | JWT (jjwt 0.11) |
-| Migrations | Flyway |
-| API Docs | Swagger / SpringDoc OpenAPI |
-| Build | Maven |
+| Layer       | Choice                  |
+|-------------|-------------------------|
+| Language    | Java 17                 |
+| Framework   | Spring Boot 3.2         |
+| Database    | PostgreSQL              |
+| Auth        | JWT (jjwt 0.11)         |
+| Migrations  | Flyway                  |
+| API Docs    | Swagger / SpringDoc     |
+| Build       | Maven                   |
+| Container   | Docker + Docker Compose |
 
 ---
 
 ## Setup Instructions
 
 ### Prerequisites
+- Docker Desktop installed and running
+- That's it — no Java or PostgreSQL needed locally
+
+---
+
+### Option 1 — Run with Docker (Recommended)
+
+```bash
+docker-compose up -d
+```
+
+Both containers start automatically:
+- **postgres** — PostgreSQL on port 5432
+- **app** — Spring Boot on port 8081
+
+Flyway automatically applies the schema on first startup.
+
+---
+
+### Option 2 — Run Locally (without Docker)
+
+**Prerequisites:**
 - Java 17+
 - Maven 3.8+
 - PostgreSQL 14+
 
-### 1. Create the database
-
+**1. Create the database**
 ```sql
 CREATE DATABASE classbook;
 ```
 
-### 2. Configure environment variables
-
-Copy `.env.example` to `.env` and fill in your values:
-
+**2. Configure environment variables**
 ```bash
 cp .env.example .env
 ```
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `DB_URL` | PostgreSQL JDBC URL | `jdbc:postgresql://localhost:5432/classbook` |
-| `DB_USERNAME` | DB username | `postgres` |
-| `DB_PASSWORD` | DB password | `postgres` |
-| `JWT_SECRET` | HS256 signing key (min 32 chars) | see `.env.example` |
-| `JWT_EXPIRATION_MS` | Token TTL in ms | `86400000` (24h) |
-| `PORT` | Server port | `8080` |
-
-### 3. Run
-
+**3. Run**
 ```bash
 mvn spring-boot:run
 ```
 
-Flyway automatically applies `V1__init_schema.sql` on first startup.
+---
 
-### 4. Swagger UI
+## Environment Variables
 
-```
-http://localhost:8080/swagger-ui.html
-```
+| Variable          | Description                  | Default                                      |
+|-------------------|------------------------------|----------------------------------------------|
+| DB_URL            | PostgreSQL JDBC URL          | jdbc:postgresql://localhost:5432/classbook   |
+| DB_USERNAME       | DB username                  | postgres                                     |
+| DB_PASSWORD       | DB password                  | postgres                                     |
+| JWT_SECRET        | HS256 signing key (min 32 chars) | see .env.example                         |
+| JWT_EXPIRATION_MS | Token TTL in milliseconds    | 86400000 (24h)                               |
+| PORT              | Server port                  | 8081                                         |
 
 ---
 
 ## API Documentation
 
+Swagger UI: `http://localhost:8081/swagger-ui.html`  
+Swagger JSON: `http://localhost:8081/v3/api-docs`
+
 All endpoints under `/api/teacher/**` require a JWT from a **TEACHER** account.  
 All endpoints under `/api/parent/**` require a JWT from a **PARENT** account.  
 Pass token as: `Authorization: Bearer <token>`
 
+---
+
 ### Authentication
 
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/api/auth/register` | Register teacher or parent |
-| `POST` | `/api/auth/login` | Login, receive JWT |
+| Method | Path                | Description                  |
+|--------|---------------------|------------------------------|
+| POST   | /api/auth/register  | Register teacher or parent   |
+| POST   | /api/auth/login     | Login and receive JWT token  |
 
 **Register body:**
 ```json
@@ -85,17 +106,17 @@ Pass token as: `Authorization: Bearer <token>`
   "timezone": "America/New_York"
 }
 ```
-> `timezone` required for `PARENT` role only. Must be a valid IANA ID (e.g. `Asia/Kolkata`, `America/New_York`).
+> `timezone` is required for PARENT role. Must be a valid IANA timezone ID (e.g. `Asia/Kolkata`, `America/New_York`). Teachers do not need a timezone — they input session times as ISO-8601 with their own offset.
 
 ---
 
 ### Teacher APIs
 
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/api/teacher/offerings` | Create an offering |
-| `POST` | `/api/teacher/offerings/{id}/sessions` | Add a session to an offering |
-| `GET` | `/api/teacher/offerings` | List all my offerings with sessions |
+| Method | Path                                  | Description                        |
+|--------|---------------------------------------|------------------------------------|
+| POST   | /api/teacher/offerings                | Create a new offering              |
+| POST   | /api/teacher/offerings/{id}/sessions  | Add a session to an offering       |
+| GET    | /api/teacher/offerings                | List all my offerings with sessions|
 
 **Create offering body:**
 ```json
@@ -109,8 +130,8 @@ Pass token as: `Authorization: Bearer <token>`
 **Add session body:**
 ```json
 {
-  "startTime": "2024-06-07T18:00:00+05:30",
-  "endTime": "2024-06-07T19:00:00+05:30"
+  "startTime": "2025-08-02T18:00:00+05:30",
+  "endTime": "2025-08-02T19:00:00+05:30"
 }
 ```
 > Times are ISO-8601 with timezone offset. Stored as UTC internally.
@@ -119,13 +140,13 @@ Pass token as: `Authorization: Bearer <token>`
 
 ### Parent APIs
 
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/api/parent/offerings` | Browse available offerings |
-| `POST` | `/api/parent/bookings/{offeringId}` | Book an offering (all sessions) |
-| `GET` | `/api/parent/bookings` | View my active bookings |
+| Method | Path                              | Description                              |
+|--------|-----------------------------------|------------------------------------------|
+| GET    | /api/parent/offerings             | Browse available offerings               |
+| POST   | /api/parent/bookings/{offeringId} | Book an offering (all sessions at once)  |
+| GET    | /api/parent/bookings              | View my active bookings                  |
 
-> Session times in all parent responses are shown in the **parent's registered timezone**.
+> Session times in all parent responses are shown in the parent's registered timezone automatically.
 
 ---
 
@@ -151,11 +172,11 @@ bookings
 
 ## Assumptions
 
-1. Teachers do not need a timezone — they input session times as ISO-8601 with their offset.
-2. Parents book entire offerings, not individual sessions.
-3. Booking is only possible if the offering has available spots (`bookedCount < maxStudents`).
-4. No cancellation flow in scope (not required by spec).
-5. `GET /api/parent/offerings` shows only offerings with available spots.
+- Teachers do not need a timezone — they input session times as ISO-8601 with their offset.
+- Parents book entire offerings, not individual sessions.
+- Booking is only possible if the offering has available spots (`bookedCount < maxStudents`).
+- No cancellation flow in scope (not required by spec).
+- `GET /api/parent/offerings` shows only offerings with available spots.
 
 ---
 
@@ -166,7 +187,7 @@ Concurrent bookings are handled via **pessimistic locking** (`SELECT FOR UPDATE`
 Two locks are acquired in fixed order to prevent deadlocks:
 
 1. **Offering row lock** — serializes multiple parents booking the same offering simultaneously. Ensures the capacity check (`countByOfferingIdAndStatus`) is accurate.
-2. **Parent user row lock** — serializes concurrent requests from the same parent (e.g., two tabs booking simultaneously). Ensures the session conflict query sees all committed bookings before proceeding.
+2. **Parent user row lock** — serializes concurrent requests from the same parent (e.g. two tabs booking simultaneously). Ensures the session conflict query sees all committed bookings before proceeding.
 
 This guarantees:
 - No over-capacity bookings
@@ -177,32 +198,42 @@ This guarantees:
 ## Timezone Handling
 
 - All session times stored as `TIMESTAMPTZ` (UTC) in PostgreSQL.
-- Teacher input: ISO-8601 strings with offset (e.g. `2024-06-07T18:00:00+05:30`) — Jackson converts to `Instant` (UTC).
-- Parent responses: sessions converted from UTC to the parent's `timezone` field using `ZoneId.of(parent.getTimezone())`.
-- Teacher responses: sessions shown in UTC.
+- **Teacher input:** ISO-8601 strings with offset (e.g. `2025-08-02T18:00:00+05:30`) — Jackson converts to `Instant` (UTC) automatically.
+- **Parent responses:** Sessions converted from UTC → parent's timezone using `ZoneId.of(parent.getTimezone())`.
+- **Teacher responses:** Sessions shown in UTC.
 
 ---
 
-## Running Locally — Quick Demo
+## Quick Demo (curl)
 
 ```bash
 # 1. Register a teacher
-curl -X POST http://localhost:8080/api/auth/register \
+curl -X POST http://localhost:8081/api/auth/register \
   -H "Content-Type: application/json" \
   -d '{"name":"Bob","email":"bob@school.com","password":"pass123","role":"TEACHER"}'
 
 # 2. Create an offering (use teacher token)
-curl -X POST http://localhost:8080/api/teacher/offerings \
+curl -X POST http://localhost:8081/api/teacher/offerings \
   -H "Authorization: Bearer <TOKEN>" \
   -H "Content-Type: application/json" \
   -d '{"title":"Python Coding","maxStudents":10}'
 
 # 3. Register a parent in New York timezone
-curl -X POST http://localhost:8080/api/auth/register \
+curl -X POST http://localhost:8081/api/auth/register \
   -H "Content-Type: application/json" \
   -d '{"name":"Alice","email":"alice@home.com","password":"pass123","role":"PARENT","timezone":"America/New_York"}'
 
 # 4. Browse offerings (times shown in America/New_York)
-curl http://localhost:8080/api/parent/offerings \
+curl http://localhost:8081/api/parent/offerings \
   -H "Authorization: Bearer <PARENT_TOKEN>"
+```
+
+---
+
+## Resetting the Database
+
+```bash
+# Wipe all data and restart fresh
+docker-compose down -v
+docker-compose up -d
 ```
